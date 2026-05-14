@@ -1,0 +1,774 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>填数游戏 · 色彩逻辑岛 | 行列不重复 · 闯关推理</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none; /* 避免拖动干扰，点击按钮流畅 */
+        }
+
+        body {
+            background: linear-gradient(145deg, #1d5e3f 0%, #0a351f 100%);
+            font-family: 'Segoe UI', 'Poppins', 'Fredoka One', 'Noto Sans', system-ui, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 24px 16px;
+        }
+
+        /* 主卡片 */
+        .game-container {
+            max-width: 850px;
+            width: 100%;
+            background: #fffbf0;
+            border-radius: 72px;
+            box-shadow: 0 30px 35px rgba(0, 0, 0, 0.4), inset 0 1px 4px rgba(255, 250, 200, 0.9);
+            padding: 1.2rem 1.5rem 2rem;
+            transition: all 0.2s;
+        }
+
+        .game-header {
+            text-align: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .game-header h1 {
+            font-size: 2.1rem;
+            background: linear-gradient(135deg, #cb7b2e, #e7b042);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            text-shadow: 2px 2px 6px rgba(0,0,0,0.1);
+            margin: 0;
+            letter-spacing: -0.5px;
+        }
+
+        .level-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin: 18px 0 12px;
+            flex-wrap: wrap;
+        }
+
+        .level-btn {
+            background: #eedbba;
+            border: none;
+            font-size: 1rem;
+            font-weight: bold;
+            padding: 8px 28px;
+            border-radius: 60px;
+            cursor: pointer;
+            color: #4a3219;
+            box-shadow: 0 5px 0 #b38b54;
+            transition: 0.08s linear;
+            font-family: inherit;
+        }
+
+        .level-btn.active {
+            background: #f7bc5c;
+            color: #2c1a05;
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #b38b54;
+        }
+
+        .level-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #b38b54;
+        }
+
+        .rule-card {
+            background: #f9efde;
+            border-left: 8px solid #f5bc70;
+            border-radius: 32px;
+            padding: 8px 20px;
+            margin-bottom: 20px;
+            font-size: 0.92rem;
+            font-weight: 500;
+            color: #4d3518;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+        }
+
+        /* 网格区域: 独立按键风格 */
+        .grid-wrapper {
+            display: flex;
+            justify-content: center;
+            margin: 15px 0 20px;
+            background: #efdfc3;
+            padding: 12px;
+            border-radius: 48px;
+            box-shadow: inset 0 0 0 2px #fff4e0, 0 8px 20px rgba(0,0,0,0.2);
+        }
+
+        .puzzle-grid {
+            border-collapse: separate;
+            border-spacing: 12px 12px;
+            background: transparent;
+            margin: 0 auto;
+        }
+
+        .puzzle-grid td {
+            width: 70px;
+            height: 70px;
+            text-align: center;
+            vertical-align: middle;
+            background-color: #fffaf0;
+            border-radius: 20px;
+            box-shadow: 0 8px 0 #b6843a, 0 4px 12px rgba(0,0,0,0.15);
+            transition: all 0.08s linear;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.8rem;
+            position: relative;
+            backdrop-filter: blur(2px);
+        }
+
+        /* 按压效果 */
+        .puzzle-grid td:active {
+            transform: translateY(3px);
+            box-shadow: 0 3px 0 #b6843a;
+        }
+
+        /* 预设格子风格 (不可编辑) */
+        .preset-cell {
+            background: #eedbbc;
+            box-shadow: 0 4px 0 #b38b54;
+            cursor: default;
+            color: #7e5b32;
+        }
+        .preset-cell:active {
+            transform: none;
+            box-shadow: 0 4px 0 #b38b54;
+        }
+
+        /* 可编辑空格样式 */
+        .editable-empty {
+            background: #fff5e8;
+            color: #c4a77a;
+            font-size: 2rem;
+            font-weight: normal;
+            text-shadow: none;
+        }
+
+        /* 已填充格子（颜色或数字） */
+        .filled-cell {
+            background: #fffaee;
+            box-shadow: 0 4px 0 #b68b4a;
+            color: #2f582f;
+        }
+
+        /* 高亮选中的格子 */
+        .cell-selected {
+            outline: 4px solid #ffbc6e;
+            outline-offset: -2px;
+            filter: drop-shadow(0 0 4px gold);
+            transform: scale(0.98);
+            background: #ffefcf;
+        }
+
+        /* 颜色格内部不显示文字，完全靠背景色区分 */
+        .color-filled-red {
+            background: #ff8a7a !important;
+            box-shadow: 0 4px 0 #b1452c;
+        }
+        .color-filled-yellow {
+            background: #ffe085 !important;
+            box-shadow: 0 4px 0 #ca9320;
+        }
+        .color-filled-blue {
+            background: #7fb4ff !important;
+            box-shadow: 0 4px 0 #2c5a9a;
+        }
+        /* 预设颜色格也用背景，不加文字 */
+        .preset-color-red { background: #ff8a7a !important; }
+        .preset-color-yellow { background: #ffe085 !important; }
+        .preset-color-blue { background: #7fb4ff !important; }
+
+        /* 数字格 */
+        .digit-cell {
+            font-weight: bold;
+            font-size: 1.9rem;
+        }
+
+        /* 圆钮面板 */
+        .palette {
+            background: #f3e5cf;
+            border-radius: 80px;
+            padding: 14px 20px;
+            margin: 15px 0 10px;
+            display: flex;
+            justify-content: center;
+            gap: 22px;
+            flex-wrap: wrap;
+            box-shadow: inset 0 1px 4px rgba(97, 61, 17, 0.1), 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        .color-btn, .number-btn {
+            width: 66px;
+            height: 66px;
+            border-radius: 50%;
+            font-size: 1.7rem;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+            transition: 0.05s linear;
+            font-family: monospace;
+            background: white;
+        }
+
+        .color-btn:active, .number-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .color-red { background-color: #ff8a7a; color: #982b0c; box-shadow: 0 6px 0 #b1452c; }
+        .color-yellow { background-color: #ffe085; color: #b87c1a; box-shadow: 0 6px 0 #ca9320; }
+        .color-blue { background-color: #7fb4ff; color: #1e4788; box-shadow: 0 6px 0 #2c5a9a; }
+
+        .number-btn {
+            background: #f7e2bc;
+            color: #47341c;
+            font-size: 1.9rem;
+            box-shadow: 0 6px 0 #c29a58;
+        }
+
+        .action-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-top: 18px;
+        }
+
+        .btn {
+            border: none;
+            background: #eed2a9;
+            font-weight: bold;
+            font-size: 1rem;
+            padding: 10px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.08s linear;
+            font-family: inherit;
+            box-shadow: 0 5px 0 #b48b4b;
+        }
+
+        .btn-primary {
+            background: #5f9e6b;
+            color: white;
+            box-shadow: 0 5px 0 #2f6a3a;
+        }
+
+        .btn-secondary {
+            background: #c9aa6f;
+            color: #2c210b;
+        }
+
+        .btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #906f3a;
+        }
+
+        .message-area {
+            text-align: center;
+            font-size: 0.95rem;
+            font-weight: bold;
+            margin-top: 20px;
+            padding: 8px 12px;
+            border-radius: 60px;
+            background: #eedfbc;
+            color: #3c2b13;
+            transition: 0.2s;
+        }
+
+        .success {
+            background: #b3dc9c;
+            color: #235a23;
+        }
+
+        .info-tip {
+            text-align: center;
+            font-size: 0.7rem;
+            margin-top: 12px;
+            color: #b88b4a;
+        }
+
+        @media (max-width: 600px) {
+            .puzzle-grid td { width: 55px; height: 55px; font-size: 1.3rem; }
+            .puzzle-grid { border-spacing: 8px; }
+            .color-btn, .number-btn { width: 55px; height: 55px; font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container" id="gameApp">
+    <div class="game-header">
+        <h1>🎨 填数游戏 · 色彩与数字 🧩</h1>
+    </div>
+    <div class="level-tabs">
+        <button class="level-btn" data-level="0">🎨 第1关 · 三色奥秘</button>
+        <button class="level-btn" data-level="1">🔢 第2关 · 1~3数独</button>
+        <button class="level-btn" data-level="2">🌟 第3关 · 1~5挑战</button>
+    </div>
+    <div class="rule-card" id="ruleText">
+        <span>📐 规则：</span> 每行每列颜色/数字不重复。点击下方色块/数字按钮，再点空白格填入！通关后将自动生成新谜题！
+    </div>
+
+    <div class="grid-wrapper">
+        <table class="puzzle-grid" id="puzzleTable">
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+
+    <div id="paletteArea" class="palette"></div>
+
+    <div class="action-buttons">
+        <button class="btn btn-secondary" id="resetBtn">🔄 重置本局</button>
+        <button class="btn btn-primary" id="checkBtn">✨ 验证通关 ✨</button>
+    </div>
+    <div id="messageBox" class="message-area">✨ 点击空白格子选中，再点下方彩色/数字按钮 ✨</div>
+    <div class="info-tip">💡 第一关无文字，靠颜色识别！过关自动打散重置，百玩不腻</div>
+</div>
+
+<script>
+    // ---------- 固定拉丁方解 (唯一解基础) ----------
+    const levelSolutions = [
+        [   // 3x3 颜色解 内部存储字符串
+            ['红', '黄', '蓝'],
+            ['蓝', '红', '黄'],
+            ['黄', '蓝', '红']
+        ],
+        [   // 3x3 数字解 1~3
+            ['1', '2', '3'],
+            ['3', '1', '2'],
+            ['2', '3', '1']
+        ],
+        [   // 5x5 数字解 1~5
+            ['5', '4', '3', '1', '2'],
+            ['2', '1', '4', '5', '3'],
+            ['1', '3', '2', '4', '5'],
+            ['3', '5', '1', '2', '4'],
+            ['4', '2', '5', '3', '1']
+        ]
+    ];
+
+    // 关卡元信息
+    const levelsMeta = [
+        { name: '🎨 第1关 · 三色感官', size: 3, type: 'color', options: ['红', '黄', '蓝'], targetPresetPerRow: 2 }, // 每行预设2个，留1空
+        { name: '🔢 第2关 · 数字1~3', size: 3, type: 'digit', options: ['1', '2', '3'], targetPresetPerRow: 2 },
+        { name: '🌟 第3关 · 数字1~5 (每行两空)', size: 5, type: 'digit', options: ['1', '2', '3', '4', '5'], targetPresetPerRow: 3 } // 每行预设3个，留2空
+    ];
+
+    let currentLevelIdx = 0;          // 0,1,2
+    let currentBoard = [];             // 当前填值 (包含预设值和用户填充, null代表空白)
+    let currentPresetMask = [];        // boolean矩阵 true=预设不可变, false=可编辑
+    let selectedRow = null, selectedCol = null;
+    
+    // DOM 元素
+    const tableBody = document.getElementById('tableBody');
+    const ruleTextDiv = document.getElementById('ruleText');
+    const messageBox = document.getElementById('messageBox');
+    const paletteArea = document.getElementById('paletteArea');
+    const resetBtn = document.getElementById('resetBtn');
+    const checkBtn = document.getElementById('checkBtn');
+    const levelBtns = document.querySelectorAll('.level-btn');
+
+    // ------------------- 随机掩码生成（满足每行每列恰好 targetPresetPerRow 个预设）--------------------
+    function generateRandomMask(size, targetPerRow) {
+        // 生成一个二维布尔矩阵，使得每行每列恰好有 targetPerRow 个 true
+        // 使用基于行随机+列冲突回溯的简单方法 (尺寸小，足够)
+        let mask = Array(size).fill().map(() => Array(size).fill(false));
+        // 记录每列已选数量
+        let colCount = Array(size).fill(0);
+        // 逐行随机选取列，若超出列上限则重试调整
+        for (let i = 0; i < size; i++) {
+            let candidates = [...Array(size).keys()];
+            // 随机打乱候选列
+            for (let k = candidates.length - 1; k > 0; k--) {
+                const rand = Math.floor(Math.random() * (k + 1));
+                [candidates[k], candidates[rand]] = [candidates[rand], candidates[k]];
+            }
+            let selectedCols = [];
+            for (let col of candidates) {
+                if (selectedCols.length === targetPerRow) break;
+                if (colCount[col] < targetPerRow) {
+                    selectedCols.push(col);
+                    colCount[col]++;
+                }
+            }
+            // 万一某行选不够（理论上不会，因为size* targetPerRow = sum col 容量）但仍防错，补选
+            if (selectedCols.length < targetPerRow) {
+                for (let col = 0; col < size && selectedCols.length < targetPerRow; col++) {
+                    if (!selectedCols.includes(col) && colCount[col] < targetPerRow) {
+                        selectedCols.push(col);
+                        colCount[col]++;
+                    }
+                }
+            }
+            for (let col of selectedCols) mask[i][col] = true;
+        }
+        // 最终校验列数量
+        for (let j = 0; j < size; j++) {
+            let cnt = 0;
+            for (let i = 0; i < size; i++) if (mask[i][j]) cnt++;
+            if (cnt !== targetPerRow) {
+                // 极少数随机冲突时简单递归重试（安全）
+                return generateRandomMask(size, targetPerRow);
+            }
+        }
+        return mask;
+    }
+
+    // 根据当前关卡索引生成全新的预设掩码和初始board
+    function generateNewPuzzle(levelIdx) {
+        const meta = levelsMeta[levelIdx];
+        const size = meta.size;
+        const solution = levelSolutions[levelIdx];
+        const targetPreset = meta.targetPresetPerRow;
+        // 生成随机掩码
+        const mask = generateRandomMask(size, targetPreset);
+        // 构建初始 board: 预设位置填 solution 值, 其余 null
+        const initBoard = Array(size).fill().map(() => Array(size).fill(null));
+        for (let i = 0; i < size; i++) {
+            for (let j = 0; j < size; j++) {
+                if (mask[i][j]) {
+                    initBoard[i][j] = solution[i][j];
+                } else {
+                    initBoard[i][j] = null;
+                }
+            }
+        }
+        return { board: initBoard, mask: mask };
+    }
+
+    // 重置当前关卡（基于已有掩码清空用户填充，恢复初始预设空白状态）
+    function resetCurrentPuzzle() {
+        const meta = levelsMeta[currentLevelIdx];
+        const size = meta.size;
+        const solution = levelSolutions[currentLevelIdx];
+        // 根据 currentPresetMask 重置板子
+        const newBoard = Array(size).fill().map(() => Array(size).fill(null));
+        for (let i = 0; i < size; i++) {
+            for (let j = 0; j < size; j++) {
+                if (currentPresetMask[i][j]) {
+                    newBoard[i][j] = solution[i][j];
+                } else {
+                    newBoard[i][j] = null;
+                }
+            }
+        }
+        currentBoard = newBoard;
+        selectedRow = null;
+        selectedCol = null;
+        renderGrid();
+        messageBox.classList.remove('success');
+        messageBox.innerHTML = '🔄 本局已重置，所有空白格恢复未填，继续推理吧！';
+    }
+
+    // 通关后：自动打散重置（全新随机谜题）
+    function reshuffleAndReset() {
+        const { board, mask } = generateNewPuzzle(currentLevelIdx);
+        currentBoard = board;
+        currentPresetMask = mask;
+        selectedRow = null;
+        selectedCol = null;
+        renderGrid();
+        buildPalette();
+        messageBox.classList.add('success');
+        messageBox.innerHTML = '🎉 完美通关！新的一轮布局已自动生成，继续挑战！ 🎉';
+        setTimeout(() => {
+            if(messageBox.classList.contains('success')) 
+                messageBox.classList.remove('success');
+        }, 1800);
+    }
+
+    // 验证是否通关 (完全填满且行列无重复)
+    function checkVictoryAndAutoReset() {
+        const meta = levelsMeta[currentLevelIdx];
+        const size = meta.size;
+        // 1. 是否有未填空格
+        for (let i = 0; i < size; i++) {
+            for (let j = 0; j < size; j++) {
+                if (currentBoard[i][j] === null || currentBoard[i][j] === undefined) {
+                    messageBox.innerHTML = '⚠️ 还有空白格子未填！请全部填完再验证。';
+                    messageBox.classList.remove('success');
+                    return;
+                }
+            }
+        }
+        // 2. 行列唯一性
+        for (let i = 0; i < size; i++) {
+            const rowSet = new Set();
+            for (let j = 0; j < size; j++) {
+                const val = currentBoard[i][j];
+                if (rowSet.has(val)) {
+                    messageBox.innerHTML = `❌ 第${i+1}行出现重复“${val}”，规则不符，请修正。`;
+                    messageBox.classList.remove('success');
+                    return;
+                }
+                rowSet.add(val);
+            }
+        }
+        for (let j = 0; j < size; j++) {
+            const colSet = new Set();
+            for (let i = 0; i < size; i++) {
+                const val = currentBoard[i][j];
+                if (colSet.has(val)) {
+                    messageBox.innerHTML = `❌ 第${j+1}列出现重复“${val}”，规则不符，请修正。`;
+                    messageBox.classList.remove('success');
+                    return;
+                }
+                colSet.add(val);
+            }
+        }
+        // 通关！自动打散顺序重置
+        reshuffleAndReset();
+    }
+
+    // 尝试填充值 (行列冲突校验)
+    function tryFillValue(row, col, value) {
+        // 如果是预设格，禁止修改
+        if (currentPresetMask[row][col]) {
+            messageBox.innerHTML = '🔒 预设格子不可修改，请点击空白格填充。';
+            messageBox.classList.remove('success');
+            return false;
+        }
+        // 模拟填入后检查是否冲突
+        const oldValue = currentBoard[row][col];
+        // 临时填入
+        currentBoard[row][col] = value;
+        const size = levelsMeta[currentLevelIdx].size;
+        // 检查行冲突
+        for (let j = 0; j < size; j++) {
+            if (j !== col && currentBoard[row][j] === value) {
+                currentBoard[row][col] = oldValue;
+                messageBox.innerHTML = `❌ 填入“${value}” 违反行不重复规则！`;
+                return false;
+            }
+        }
+        // 检查列冲突
+        for (let i = 0; i < size; i++) {
+            if (i !== row && currentBoard[i][col] === value) {
+                currentBoard[row][col] = oldValue;
+                messageBox.innerHTML = `❌ 填入“${value}” 违反列不重复规则！`;
+                return false;
+            }
+        }
+        // 成功
+        messageBox.innerHTML = `✅ 已填入 “${value}” ，继续推理~`;
+        messageBox.classList.remove('success');
+        renderGrid();
+        return true;
+    }
+
+    // ---------- 渲染网格（独立按键风格，第一关无文字，背景纯色）----------
+    function renderGrid() {
+        const meta = levelsMeta[currentLevelIdx];
+        const size = meta.size;
+        const type = meta.type;
+        const solution = levelSolutions[currentLevelIdx];
+        tableBody.innerHTML = '';
+        for (let i = 0; i < size; i++) {
+            const tr = document.createElement('tr');
+            for (let j = 0; j < size; j++) {
+                const td = document.createElement('td');
+                const cellValue = currentBoard[i][j];
+                const isPreset = currentPresetMask[i][j];
+                let isFilled = (cellValue !== null && cellValue !== undefined);
+                
+                // 基础样式独立按键通过类实现
+                td.classList.add('grid-cell');
+                if (isPreset) td.classList.add('preset-cell');
+                
+                // 处理颜色类型 (不显示文字)
+                if (type === 'color') {
+                    td.style.fontSize = '0';   // 彻底隐藏文字
+                    td.style.textIndent = '-9999px';
+                    if (isFilled) {
+                        // 根据颜色添加背景类
+                        if (cellValue === '红') td.classList.add('color-filled-red');
+                        else if (cellValue === '黄') td.classList.add('color-filled-yellow');
+                        else if (cellValue === '蓝') td.classList.add('color-filled-blue');
+                        // 预设额外保底
+                        if (isPreset) {
+                            if (cellValue === '红') td.classList.add('preset-color-red');
+                            else if (cellValue === '黄') td.classList.add('preset-color-yellow');
+                            else if (cellValue === '蓝') td.classList.add('preset-color-blue');
+                        }
+                    } else {
+                        // 空白格：浅米色带小点装饰
+                        td.classList.add('editable-empty');
+                        td.style.backgroundColor = '#f8eedb';
+                        td.innerHTML = '⚪';
+                        td.style.fontSize = '2rem';
+                        td.style.textIndent = '0';
+                        td.style.color = '#d9bc8a';
+                        td.style.fontWeight = 'normal';
+                    }
+                } 
+                else { // 数字类型，显示数字
+                    td.classList.add('digit-cell');
+                    if (isFilled) {
+                        td.innerText = cellValue;
+                        td.style.fontSize = '1.9rem';
+                        td.style.color = '#2a611f';
+                        td.classList.add('filled-cell');
+                    } else {
+                        td.innerText = '?';
+                        td.style.fontSize = '1.8rem';
+                        td.style.color = '#cbad7a';
+                        td.classList.add('editable-empty');
+                    }
+                    if (isPreset) {
+                        td.style.backgroundColor = '#eedbbc';
+                        td.style.color = '#7a581f';
+                    }
+                }
+                
+                // 高亮选中的格子
+                if (selectedRow === i && selectedCol === j && !isPreset) {
+                    td.classList.add('cell-selected');
+                }
+                // 点击事件
+                td.addEventListener('click', (function(r,c) {
+                    return function() { handleCellClick(r,c); };
+                })(i,j));
+                tr.appendChild(td);
+            }
+            tableBody.appendChild(tr);
+        }
+    }
+
+    function handleCellClick(row, col) {
+        if (currentPresetMask[row][col]) {
+            if (selectedRow !== null) {
+                selectedRow = null;
+                selectedCol = null;
+                renderGrid();
+                messageBox.innerHTML = '✨ 预设格子不可填写，已取消选中。请点击空白格重新选中。';
+            } else {
+                messageBox.innerHTML = '🔒 这是预设格子，不能修改，点击“？”空白格进行填充。';
+            }
+            return;
+        }
+        // 可编辑格: 切换选中
+        if (selectedRow === row && selectedCol === col) {
+            selectedRow = null;
+            selectedCol = null;
+            messageBox.innerHTML = '🔍 已取消选中，可以重新选择其他空白格。';
+        } else {
+            selectedRow = row;
+            selectedCol = col;
+            messageBox.innerHTML = `🎯 已选中第${row+1}行第${col+1}列，点击下方色块/数字填充。`;
+        }
+        renderGrid();
+    }
+
+    // 构建下方圆钮
+    function buildPalette() {
+        const meta = levelsMeta[currentLevelIdx];
+        const options = meta.options;
+        const type = meta.type;
+        paletteArea.innerHTML = '';
+        if (type === 'color') {
+            const colorMap = {'红':'color-red', '黄':'color-yellow', '蓝':'color-blue'};
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.innerText = opt;
+                btn.classList.add('color-btn');
+                if (opt === '红') btn.classList.add('color-red');
+                else if (opt === '黄') btn.classList.add('color-yellow');
+                else if (opt === '蓝') btn.classList.add('color-blue');
+                btn.setAttribute('data-value', opt);
+                btn.addEventListener('click', () => {
+                    if (selectedRow !== null && selectedCol !== null) {
+                        tryFillValue(selectedRow, selectedCol, opt);
+                    } else {
+                        messageBox.innerHTML = '⚠️ 请先点击一个空白格子选中它！';
+                    }
+                });
+                paletteArea.appendChild(btn);
+            });
+        } else {
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.innerText = opt;
+                btn.classList.add('number-btn');
+                btn.setAttribute('data-value', opt);
+                btn.addEventListener('click', () => {
+                    if (selectedRow !== null && selectedCol !== null) {
+                        tryFillValue(selectedRow, selectedCol, opt);
+                    } else {
+                        messageBox.innerHTML = '⚠️ 请先点击空白格子选中它！';
+                    }
+                });
+                paletteArea.appendChild(btn);
+            });
+        }
+    }
+
+    // 切换关卡
+    function switchLevel(levelIdx) {
+        currentLevelIdx = levelIdx;
+        const meta = levelsMeta[levelIdx];
+        // 随机生成全新谜题
+        const { board, mask } = generateNewPuzzle(levelIdx);
+        currentBoard = board;
+        currentPresetMask = mask;
+        selectedRow = null;
+        selectedCol = null;
+        // 更新规则说明
+        ruleTextDiv.innerHTML = `<span>🎯 ${meta.name}</span><br> 每行每列${meta.type === 'color' ? '颜色' : '数字'}不能重复！下方按钮填充。第一关格子内无色字，靠颜色识别。`;
+        renderGrid();
+        buildPalette();
+        messageBox.classList.remove('success');
+        messageBox.innerHTML = `✨ 进入 ${meta.name}，空白格已更新，开始推理吧 ✨`;
+        // 激活按钮样式
+        levelBtns.forEach((btn, idx) => {
+            if (idx === currentLevelIdx) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+    }
+
+    // 重置当前谜题（保留当前预设掩码，仅清空用户填充）
+    function resetBoard() {
+        const solution = levelSolutions[currentLevelIdx];
+        const size = levelsMeta[currentLevelIdx].size;
+        const newBoard = Array(size).fill().map(() => Array(size).fill(null));
+        for (let i = 0; i < size; i++) {
+            for (let j = 0; j < size; j++) {
+                if (currentPresetMask[i][j]) {
+                    newBoard[i][j] = solution[i][j];
+                } else {
+                    newBoard[i][j] = null;
+                }
+            }
+        }
+        currentBoard = newBoard;
+        selectedRow = null;
+        selectedCol = null;
+        renderGrid();
+        messageBox.classList.remove('success');
+        messageBox.innerHTML = '🔄 已重置当前谜题，所有空白格清空。';
+    }
+
+    // 初始化及事件绑定
+    function init() {
+        switchLevel(0);
+        resetBtn.addEventListener('click', resetBoard);
+        checkBtn.addEventListener('click', checkVictoryAndAutoReset);
+        levelBtns.forEach((btn, idx) => {
+            btn.addEventListener('click', () => {
+                if (currentLevelIdx !== idx) switchLevel(idx);
+            });
+        });
+    }
+    init();
+</script>
+</body>
+</html>
